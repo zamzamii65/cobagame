@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Sapi Terbang untuk Trisha 💖</title>
+  <style>
+    body {
+      margin:0;
+      overflow:hidden;
+      background:#000;
+    }
+    canvas {
+      display:block;
+    }
+    #restartBtn {
+      position: absolute;
+      left: 50%;
+      top: 60%;
+      transform: translate(-50%, -50%);
+      display:none;
+      padding:10px 20px;
+      font-size:18px;
+      border:none;
+      background:#ff4444;
+      color:white;
+      border-radius:8px;
+      cursor:pointer;
+    }
+    #restartBtn:hover {
+      background:#cc0000;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <button id="restartBtn">🔄 Restart</button>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const restartBtn = document.getElementById("restartBtn");
+
+    // === Sesuaikan ukuran canvas ke layar ===
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    let WIDTH = canvas.width;
+    let HEIGHT = canvas.height;
+
+    // === Sprite Sapi ===
+    const sprite = new Image();
+    sprite.src = "sapi_terbang.png";
+
+    // === Background ===
+    const bg = new Image();
+    bg.src = "background.png";
+
+    const frameWidth = 64;
+    const frameHeight = 64;
+    let currentFrame = 0;
+
+    let cow, pipes, score, gameOver;
+
+    function resetGame() {
+      WIDTH = canvas.width;
+      HEIGHT = canvas.height;
+      cow = {
+        x: WIDTH / 6,
+        y: HEIGHT / 2,
+        width: frameWidth,
+        height: frameHeight,
+        gravity: 0.6,
+        lift: -10,
+        velocity: 0,
+        tick: 0
+      };
+      pipes = [];
+      score = 0;
+      gameOver = false;
+      restartBtn.style.display = "none";
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && !gameOver) {
+        cow.velocity = cow.lift;
+      }
+    });
+    canvas.addEventListener("touchstart", () => {
+      if (!gameOver) {
+        cow.velocity = cow.lift;
+      }
+    });
+    restartBtn.addEventListener("click", () => {
+      resetGame();
+    });
+
+    let pipeWidth = 80;
+    let gap = 200;
+    let pipeSpeed = 2.5;
+    let pipeDistance = 300;
+
+    function update() {
+      if (gameOver) return;
+
+      cow.velocity += cow.gravity;
+      cow.y += cow.velocity;
+
+      if (cow.y + cow.height >= HEIGHT) {
+        endGame();
+      }
+      if (cow.y < 0) cow.y = 0;
+
+      cow.tick++;
+      if (cow.tick % 8 === 0) {
+        currentFrame = (currentFrame + 1) % 4;
+      }
+
+      for (let i = 0; i < pipes.length; i++) {
+        pipes[i].x -= pipeSpeed;
+
+        if (
+          cow.x < pipes[i].x + pipeWidth &&
+          cow.x + cow.width > pipes[i].x &&
+          (cow.y < pipes[i].y || cow.y + cow.height > pipes[i].y + gap)
+        ) {
+          endGame();
+        }
+
+        if (!pipes[i].passed && pipes[i].x + pipeWidth < cow.x) {
+          score++;
+          pipes[i].passed = true;
+        }
+      }
+
+      pipes = pipes.filter(pipe => pipe.x + pipeWidth > 0);
+
+      if (pipes.length === 0 || pipes[pipes.length - 1].x < WIDTH - pipeDistance) {
+        let pipeY = Math.floor(Math.random() * (HEIGHT - gap - 100)) + 50;
+        pipes.push({ x: WIDTH, y: pipeY, passed: false });
+      }
+    }
+
+    function endGame() {
+      gameOver = true;
+      restartBtn.style.display = "block";
+    }
+
+    function draw() {
+      // background fit layar
+      ctx.drawImage(bg, 0, 0, WIDTH, HEIGHT);
+
+      // sapi
+      ctx.drawImage(
+        sprite,
+        currentFrame * frameWidth, 0, frameWidth, frameHeight,
+        cow.x, cow.y, cow.width, cow.height
+      );
+
+      // pipa
+      ctx.fillStyle = "green";
+      for (let i = 0; i < pipes.length; i++) {
+        ctx.fillRect(pipes[i].x, 0, pipeWidth, pipes[i].y);
+        ctx.fillRect(pipes[i].x, pipes[i].y + gap, pipeWidth, HEIGHT);
+      }
+
+      // skor
+      ctx.fillStyle = "black";
+      ctx.font = "24px Arial";
+      ctx.fillText("Score: " + score, 20, 40);
+
+      if (gameOver) {
+        ctx.fillStyle = "red";
+        ctx.font = "36px Arial";
+        ctx.fillText("GAME OVER", WIDTH/2 - 100, HEIGHT/2);
+      }
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    sprite.onload = () => {
+      resetGame();
+      gameLoop();
+    };
+  </script>
+</body>
+</html>
